@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+# pipeline artifacts
+imatrices/
+*.imatrix
+merged.imatrix
+tensor-types*.txt
+REPORT*.md
+*.gguf
+examples/local/

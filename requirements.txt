@@ -1,0 +1,6 @@
+numpy>=1.24
+gguf>=0.10
+huggingface_hub>=0.23
+# optional, for the experimental `gfdq kl-refine` command:
+# torch>=2.1
+# transformers>=4.40
