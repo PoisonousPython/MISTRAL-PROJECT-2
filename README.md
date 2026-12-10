@@ -107,7 +107,8 @@ GGUF. Quantize from a **BF16 or F16** GGUF conversion — e.g.
 
 ```
 gfdq/
-  imatrix_format.py   .dat parser/writer (llama.cpp binary spec) + GGUF container reader
+  imatrix_format.py   .dat parser/writer (llama.cpp binary spec) + format dispatcher
+  imatrix_gguf.py     schema-agnostic reader for GGUF-container imatrices
   imatrix_merge.py    weighted merge, rename/include/exclude rules
   imatrix_hub.py      HF discovery + download of public imatrices
   gguf_header.py      GGUF tensor-list reader (local file or HTTP range requests)
@@ -116,8 +117,13 @@ gfdq/
   kl_refine.py        experimental per-tensor KL sensitivity (GPU)
   quantize.py         llama-quantize driver
   report.py           Markdown reporting
-tests/                29 tests incl. byte-level .dat spec check and real-GGUF round-trip
+  cli.py / cli_imatrix.py   gfdq command-line interface
+docs/adr/            architecture decision records (Nygard format)
+tests/                33 tests incl. byte-level .dat spec check and real-GGUF round-trip
 ```
+
+Key design decisions and their trade-offs are documented in
+[docs/adr/](docs/adr/).
 
 ## Roadmap (v0.2+, additive-only)
 

@@ -138,3 +138,67 @@ def test_bpw_table_is_complete_for_ladder():
 
     for t in LADDER:
         assert t in BPW, f"ladder type {t} missing from BPW table"
+
+
+# ---------------------------------------------------------------------------
+# guardrail self-audit additions
+# ---------------------------------------------------------------------------
+
+
+def test_run_quantize_dry_run_uses_explicit_binary(tmp_path):
+    import subprocess as sp
+
+    from gfdq.quantize import QuantizeCommand, run_quantize
+
+    cmd = QuantizeCommand(
+        source="src.gguf", output="out.gguf", base_type="Q4_K", binary="/bin/true"
+    )
+    proc = run_quantize(cmd, dry_run=True, binary="/bin/true")
+    assert isinstance(proc, sp.CompletedProcess)
+    assert proc.returncode == 0
+
+
+def test_find_binary_raises_without_path(monkeypatch):
+    import pytest
+
+    from gfdq.quantize import QuantizeError, find_binary
+
+    monkeypatch.setenv("PATH", "/nonexistent-bin-dir")
+    with pytest.raises(QuantizeError, match="llama-quantize not found"):
+        find_binary()
+
+
+def test_plan_report_contains_sections(tmp_path):
+    from gfdq.report import plan_report
+    from tests.test_tensor_map import sample_tensors
+
+    plan = build_plan(sample_tensors(), get_preset("GFD-Q4_K_XL"))
+    report = plan_report(plan, "src.gguf", output_name="out.gguf")
+    assert "# GFDQ quantization plan - GFD-Q4_K_XL" in report
+    assert "## Size" in report
+    assert "weighted bpw" in report
+    assert "## Per-class breakdown" in report
+    assert "experts" in report
+
+
+def test_gguf_imatrix_provenance_reads_kvs(tmp_path):
+    gguf = pytest.importorskip("gguf")
+
+    from gfdq.imatrix_hub import gguf_imatrix_provenance
+
+    path = str(tmp_path / "q.gguf")
+    w = gguf.GGUFWriter(path, "glm5")
+    w.add_string("quantize.imatrix.file", "merged.imatrix")
+    w.add_string("quantize.imatrix.dataset", "calib.txt")
+    w.add_uint32("quantize.imatrix.entries_count", 42)
+    w.add_uint32("quantize.imatrix.chunks_count", 128)
+    w.write_header_to_file()
+    w.write_kv_data_to_file()
+    w.write_tensors_to_file()
+    w.close()
+
+    prov = gguf_imatrix_provenance(path)
+    assert prov["quantize.imatrix.file"] == "merged.imatrix"
+    assert prov["quantize.imatrix.dataset"] == "calib.txt"
+    assert prov["quantize.imatrix.entries_count"] == 42
+    assert prov["quantize.imatrix.chunks_count"] == 128

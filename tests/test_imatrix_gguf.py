@@ -5,7 +5,8 @@ import pytest
 
 gguf = pytest.importorskip("gguf")
 
-from gfdq.imatrix_format import load_any, read_gguf  # noqa: E402
+from gfdq.imatrix_format import load_any  # noqa: E402
+from gfdq.imatrix_gguf import read_gguf  # noqa: E402
 
 
 def write_imatrix_gguf(path, with_kv_metadata=True):
