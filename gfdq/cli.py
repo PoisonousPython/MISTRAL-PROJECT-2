@@ -48,6 +48,12 @@ def build_parser() -> argparse.ArgumentParser:
     dl = imx_sub.add_parser("download", help="download imatrix files from a HF repo")
     dl.add_argument("--repo", required=True)
     dl.add_argument("--dest", default="imatrices")
+    dl.add_argument(
+        "--revision",
+        default=None,
+        metavar="SHA",
+        help="pin the download to a commit SHA (recommended for releases)",
+    )
     _add_common_imatrix_args(dl)
 
     ins = imx_sub.add_parser("inspect", help="summarize one or more imatrix files")

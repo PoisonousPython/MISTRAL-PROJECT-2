@@ -70,8 +70,14 @@ def download_imatrix(
     filename: str,
     dest_dir: str = "imatrices",
     token: Optional[str] = None,
+    revision: Optional[str] = None,
 ) -> str:
-    """Download one imatrix file into ``dest_dir`` and return its local path."""
+    """Download one imatrix file into ``dest_dir`` and return its local path.
+
+    Pass ``revision`` (a commit SHA) to pin the download against silent
+    upstream changes; pinned revisions are recommended for anything that
+    feeds a released quant.
+    """
     from huggingface_hub import hf_hub_download
 
     os.makedirs(dest_dir, exist_ok=True)
@@ -81,6 +87,7 @@ def download_imatrix(
         repo_type="model",
         local_dir=dest_dir,
         token=token or os.environ.get("HF_TOKEN"),
+        revision=revision,
     )
     return local
 
@@ -89,10 +96,13 @@ def download_all(
     repo_id: str,
     dest_dir: str = "imatrices",
     token: Optional[str] = None,
+    revision: Optional[str] = None,
 ) -> List[str]:
     paths = []
     for cand in find_imatrix_files(repo_id):
-        paths.append(download_imatrix(repo_id, cand.filename, dest_dir, token))
+        paths.append(
+            download_imatrix(repo_id, cand.filename, dest_dir, token, revision)
+        )
     return paths
 
 

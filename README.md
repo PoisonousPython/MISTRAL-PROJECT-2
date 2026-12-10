@@ -97,6 +97,28 @@ The merged file is written back on the same scale with
 N imatrices ≈ calibrating on the union of their datasets — without paying
 for the calibration run.
 
+## Trust model & artifact integrity
+
+gfdq downloads **untrusted** imatrix files from arbitrary Hugging Face
+repos and feeds them to llama.cpp. The design controls for this:
+
+- Every `gfdq imatrix merge` writes a sidecar `<output>.manifest.json`
+  recording the SHA-256, size, weight and chunk count of each input. Verify
+  before releasing with `verify_inputs()` or by re-running the merge.
+- Pin downloads to a commit SHA (`gfdq imatrix download --repo ... --revision <sha>`)
+  so upstream content cannot change silently between your planning and
+  release runs.
+- The `.dat` parser bounds-checks every length field against the actual
+  file size before allocating, so hostile files fail with a `ValueError`,
+  not an OOM.
+- An imatrix can only influence *quantization scale selection* — it cannot
+  inject code into the resulting GGUF. The remaining trust question is the
+  GGUF you quantize *from* and the runtime you load it with; verify those
+  against upstream checksums yourself.
+
+The HF token is read from the environment (`HF_TOKEN`) or `--token` and is
+never written to logs, reports or manifests.
+
 ## Starting checkpoint warning
 
 `gfdq quantize` refuses (with a warning) to requantize an already-quantized
@@ -118,8 +140,9 @@ gfdq/
   quantize.py         llama-quantize driver
   report.py           Markdown reporting
   cli.py / cli_imatrix.py   gfdq command-line interface
+  provenance.py       SHA-256 sidecar manifests for merged imatrices
 docs/adr/            architecture decision records (Nygard format)
-tests/                33 tests incl. byte-level .dat spec check and real-GGUF round-trip
+tests/                39 tests incl. byte-level .dat spec check and real-GGUF round-trip
 ```
 
 Key design decisions and their trade-offs are documented in

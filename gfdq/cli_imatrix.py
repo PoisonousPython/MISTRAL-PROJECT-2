@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 
 def cmd_imatrix(args) -> int:
@@ -34,7 +35,10 @@ def cmd_imatrix(args) -> int:
             print(f"no imatrix files in {args.repo}")
             return 1
         for c in cands:
-            path = download_imatrix(args.repo, c.filename, args.dest, args.token)
+            path = download_imatrix(
+                args.repo, c.filename, args.dest, args.token,
+                revision=getattr(args, "revision", None),
+            )
             print(f"downloaded {c.filename} -> {path}")
         return 0
 
@@ -70,9 +74,21 @@ def cmd_imatrix(args) -> int:
             renames.append((pat, repl))
 
         imatrices = []
+        digests = []
         for f in args.files:
             try:
                 imatrices.append((load_any(f), weights.get(f, 1.0)))
+                from .provenance import InputDigest, sha256_file
+
+                digests.append(
+                    InputDigest(
+                        path=f,
+                        sha256=sha256_file(f),
+                        bytes=os.path.getsize(f),
+                        weight=weights.get(f, 1.0),
+                        n_chunks=imatrices[-1][0].n_chunks,
+                    )
+                )
             except (OSError, ValueError) as exc:
                 print(f"error: cannot load {f!r}: {exc}", file=sys.stderr)
                 return 2
@@ -87,12 +103,20 @@ def cmd_imatrix(args) -> int:
             print(f"[gfdq] merge warning: {w.message}", file=sys.stderr)
         merged.source = args.output
         from .imatrix_format import write_dat
+        from .provenance import write_manifest
 
         write_dat(merged, args.output)
+        manifest_path = write_manifest(
+            args.output,
+            digests,
+            n_entries=len(merged.entries),
+            n_chunks=merged.n_chunks,
+        )
         print(
             f"merged {len(args.files)} imatrices -> {args.output} "
             f"({len(merged.entries)} entries, {merged.n_chunks} chunks)"
         )
+        print(f"provenance manifest -> {manifest_path}")
         return 0
 
     return 2
