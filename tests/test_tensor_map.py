@@ -1,5 +1,4 @@
 import numpy as np
-import pytest
 
 from gfdq.gguf_header import BPW, TensorInfo
 from gfdq.presets import get_preset

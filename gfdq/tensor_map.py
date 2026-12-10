@@ -166,6 +166,33 @@ def class_pattern(name: str, tensor_class: str) -> str:
     return name
 
 
+def _apply_bumps(
+    qtype: str,
+    info: TensorInfo,
+    imatrix: Optional[Imatrix],
+    min_coverage_chunks: int,
+    sens: Dict[str, float],
+    sensitivity_threshold: float,
+) -> tuple[str, str]:
+    """Raise precision when calibration or KL evidence says the tensor is fragile.
+
+    Returns ``(quant_type, bump_reason)``; reason is empty when no bump applied.
+    """
+    bumped = ""
+    if imatrix is not None:
+        entry = imatrix.entries.get(info.name)
+        if entry is not None and 0 < entry.ncall < min_coverage_chunks:
+            qtype = bump_type(qtype, 1)
+            bumped = f"coverage(ncall={entry.ncall})"
+    frag_score = max(
+        (s for frag, s in sens.items() if frag in info.name), default=0.0
+    )
+    if frag_score > sensitivity_threshold:
+        qtype = bump_type(qtype, 1)
+        bumped = (bumped + "|" if bumped else "") + f"kl={frag_score:.3f}"
+    return qtype, bumped
+
+
 def build_plan(
     tensors: Sequence[TensorInfo],
     preset: Preset,
@@ -187,20 +214,17 @@ def build_plan(
     types = preset.as_dict()
     sens = sensitivity or {}
 
-    def source_or_f32(info: TensorInfo) -> str:
-        return info.ggml_type if info.ggml_type in ("F32", "F16", "BF16") else "F32"
-
     for info in tensors:
         cls = classify(info.name)
         if cls == "norm" or any(k in info.name for k in keep_f32):
             # norms/biases are tiny and numerically fragile: keep full precision
+            qtype = info.ggml_type if info.ggml_type in ("F32", "F16", "BF16") else "F32"
             plan.assignments.append(
-                TensorAssignment(info=info, tensor_class="norm", quant_type=source_or_f32(info))
+                TensorAssignment(info=info, tensor_class="norm", quant_type=qtype)
             )
             continue
-        if cls in ("other",):
-            # not part of the model graph quantization (metadata-like):
-            # keep source type.
+        if cls == "other":
+            # metadata-like tensors outside the quantizable graph: keep source type
             plan.assignments.append(
                 TensorAssignment(info=info, tensor_class=cls, quant_type=info.ggml_type)
             )
@@ -212,19 +236,9 @@ def build_plan(
         qtype = types.get(cls, preset.experts)
         if qtype not in BPW:
             qtype = preset.experts
-        bumped = ""
-        if imatrix is not None:
-            entry = imatrix.entries.get(info.name)
-            if entry is not None and 0 < entry.ncall < min_coverage_chunks:
-                qtype = bump_type(qtype, 1)
-                bumped = f"coverage(ncall={entry.ncall})"
-        frag_score = max(
-            (s for frag, s in sens.items() if frag in info.name), default=0.0
+        qtype, bumped = _apply_bumps(
+            qtype, info, imatrix, min_coverage_chunks, sens, sensitivity_threshold
         )
-        if frag_score > sensitivity_threshold:
-            qtype = bump_type(qtype, 1)
-            bumped = (bumped + "|" if bumped else "") + f"kl={frag_score:.3f}"
-
         plan.assignments.append(
             TensorAssignment(info=info, tensor_class=cls, quant_type=qtype, bumped=bumped)
         )

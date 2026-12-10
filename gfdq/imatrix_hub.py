@@ -14,6 +14,8 @@ import re
 from dataclasses import dataclass
 from typing import List, Optional
 
+import numpy as np
+
 IMATRIX_FILE_RE = re.compile(
     r"(imatrix|importance)", re.IGNORECASE
 )
@@ -111,16 +113,16 @@ def gguf_imatrix_provenance(path: str) -> dict:
         "quantize.imatrix.chunks_count",
     ):
         fld = fields.get(key)
-        if fld is None:
+        if fld is None or not fld.parts:
             continue
         try:
-            import numpy as np
+            from gguf import GGUFValueType
 
-            raw = np.concatenate([np.asarray(p).reshape(-1) for p in fld.parts])
-            if "count" in key:
-                out[key] = int(raw[0])
+            value = bytes(fld.parts[-1])
+            if fld.types and fld.types[-1] == GGUFValueType.STRING:
+                out[key] = value.decode("utf-8", errors="replace")
             else:
-                out[key] = bytes(raw.astype(np.uint8)).decode("utf-8", errors="replace")
-        except Exception:
+                out[key] = int(np.frombuffer(value, dtype="<u4")[0])
+        except (IndexError, TypeError, UnicodeDecodeError, ValueError):
             continue
     return out
