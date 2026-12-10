@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gfdq"
+version = "0.1.0"
+description = "GLM Flash Dynamic Quant - dynamic mixed-precision GGUF quantization pipeline with public imatrix reuse and merging"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "AGPL-3.0-only" }
+authors = [{ name = "PoisonousPython" }]
+keywords = ["quantization", "gguf", "llama.cpp", "moe", "imatrix", "glm"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy>=1.24",
+    "gguf>=0.10",
+    "huggingface_hub>=0.23",
+]
+
+[project.optional-dependencies]
+refine = ["torch>=2.1", "transformers>=4.40"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+gfdq = "gfdq.cli:main"
+
+[tool.setuptools]
+packages = ["gfdq"]
